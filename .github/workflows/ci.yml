@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate experiment manifests
+        run: |
+          set -euo pipefail
+          for f in experiments/*.yml; do
+            echo "Checking $f"
+            grep -q '^apiVersion: chaos-mesh.org' "$f"
+            grep -q '^kind:' "$f"
+            grep -q '^metadata:' "$f"
+            grep -q '^spec:' "$f"
+          done
+          echo "All experiment manifests passed structural checks."
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh
+
+      - name: Validate Grafana dashboard JSON
+        run: |
+          python3 -c "import json; json.load(open('monitoring/chaos-dashboard.json'))"
+          echo "Dashboard JSON is valid."
+
+      - name: Verify Makefile targets parse
+        run: make help list validate
